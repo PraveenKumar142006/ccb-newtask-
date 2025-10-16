@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+  NO_LIMIT
+}
+
+enum TaskStatus {
+  NEW
+  ACCEPTED
+  DECLINED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskStage {
+  STARTED
+  HALF_FINISHED
+  FINISHED
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_ACCEPTED
+  TASK_DECLINED
+  TASK_COMPLETED
+  TASK_UPDATED
+}
+
+// Models
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  phone        String?
+  passwordHash String
+  role         Role           @default(EMPLOYEE)
+  createdAt    DateTime       @default(now())
+
+  // Relations
+  assignedTasks Task[]        @relation("AssignedTasks")
+  notifications Notification[]
+  createdUpdates TaskUpdate[] @relation("UserTaskUpdatesCreated")
+}
+
+model Task {
+  id           String      @id @default(cuid())
+  name         String
+  category     String?
+  priority     Priority    @default(LOW)
+  shortNotes   String?
+
+  status       TaskStatus  @default(NEW)
+  acceptedAt   DateTime?
+  declinedAt   DateTime?
+  startedAt    DateTime?
+  halfFinishedAt DateTime?
+  finishedAt   DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime    @default(now())
+
+  // Assigned to Employee (User)
+  assignedTo   User        @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  assignedToId String
+
+  // Relations
+  updates      TaskUpdate[]
+
+  @@index([assignedToId])
+}
+
+model TaskUpdate {
+  id          String     @id @default(cuid())
+  task        Task       @relation(fields: [taskId], references: [id])
+  taskId      String
+  stage       TaskStage?
+  notes       String?
+  photoUrl    String?
+  createdAt   DateTime   @default(now())
+
+  createdBy   User?      @relation("UserTaskUpdatesCreated", fields: [createdById], references: [id])
+  createdById String?
+}
+
+model Notification {
+  id          String            @id @default(cuid())
+  recipient   User              @relation(fields: [recipientId], references: [id])
+  recipientId String
+  type        NotificationType
+  message     String
+  data        Json?
+  readAt      DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([recipientId])
+}
